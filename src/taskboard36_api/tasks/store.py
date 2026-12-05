@@ -51,7 +51,8 @@ class TaskStore:
                 " RETURNING id, title, due_date",
                 (task_id, data.title, data.due_date),
             ).fetchone()
-        assert row is not None  # noqa: S101 - INSERT ... RETURNING always yields a row
+        if row is None:
+            raise RuntimeError("INSERT ... RETURNING returned no row")
         return Task(id=str(row[0]), title=row[1], due_date=row[2])
 
     def list(self) -> list[Task]:
