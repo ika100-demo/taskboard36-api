@@ -24,6 +24,7 @@ tasks:
     covers: [AC-002.4, AC-002.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: Back TaskStore with Postgres, answer 503, check the database in /ready
     files: [src/taskboard36_api/tasks/store.py, src/taskboard36_api/tasks/router.py, src/taskboard36_api/tasks/models.py, src/taskboard36_api/tasks/__init__.py, src/taskboard36_api/main.py, docs/env-vars.md]
