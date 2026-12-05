@@ -43,6 +43,15 @@ def _free_port() -> int:
 outage_proc = factories.postgresql_proc(executable=pg_ctl_path(), port=_free_port())
 
 
+@pytest.fixture
+def clean_outage_tasks(outage_proc: Any) -> None:
+    """Empty `tasks` on the shared outage cluster; the table may not exist yet."""
+    with psycopg.connect(conninfo_of(outage_proc), autocommit=True) as conn:
+        if conn.execute("SELECT to_regclass('tasks')").fetchone() == (None,):
+            return
+        conn.execute("TRUNCATE tasks")
+
+
 def _wait_ready(client: TestClient) -> None:
     deadline = time.monotonic() + 15
     status = 0
@@ -122,6 +131,7 @@ def test_task_created_on_one_instance_listed_on_other(
     assert one.get("/tasks").json() == [created.json(), second]
 
 
+@pytest.mark.usefixtures("clean_outage_tasks")
 def test_unreachable_database_answers_503(  # AC-002.4
     make_client: MakeClient, outage_proc: Any
 ) -> None:
@@ -170,6 +180,7 @@ def test_ready_ok_with_database(make_client: MakeClient, database_url: str) -> N
     assert response.json() == {"status": "ready"}
 
 
+@pytest.mark.usefixtures("clean_outage_tasks")
 def test_outage_and_recovery(make_client: MakeClient, outage_proc: Any) -> None:  # AC-002.5
     url = conninfo_of(outage_proc)
     client = make_client(url)
