@@ -1,7 +1,7 @@
 ---
 spec_id: 002-keep-tasks-in-postgres
 title: Keep tasks in Postgres
-status: approved
+status: building
 priority: P1
 shape: service-python
 parent: ika100-demo/taskboard36-gitops:001-persistent-tasks-in-postgres-and-task
@@ -161,3 +161,4 @@ title reports `string_too_short`). Config from DATABASE_URL / PG* injected by th
 
 - 2026-12-05 created from the system plan, with its criteria (spec 147)
 - 2026-12-05 approved
+- 2026-12-05 building
