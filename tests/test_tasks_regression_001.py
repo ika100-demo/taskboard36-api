@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -34,3 +35,51 @@ def test_title_of_200_chars_accepted(client: TestClient) -> None:  # AC-001.5
     response = client.post("/tasks", json={"title": "x" * 200})
     assert response.status_code == 201
     assert response.json()["title"] == "x" * 200
+
+
+def test_list_tasks_in_creation_order(client: TestClient) -> None:  # AC-001.3
+    a = client.post("/tasks", json={"title": "A", "due_date": "2026-12-24"}).json()
+    b = client.post("/tasks", json={"title": "B"}).json()
+    response = client.get("/tasks")
+    assert response.status_code == 200
+    assert response.json() == [a, b]
+    assert [t["id"] for t in response.json()] == [a["id"], b["id"]]
+
+
+def _error_fields(response) -> list[str]:  # type: ignore[no-untyped-def]
+    return [entry["loc"][-1] for entry in response.json()["detail"]]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"title": 123},
+        {"title": True},
+        {"title": None},
+        {"title": ""},
+        {"title": "   \t\n"},
+        {"title": "x" * 201},
+    ],
+    ids=["missing", "number", "bool", "null", "empty", "whitespace", "too-long"],
+)
+def test_invalid_title_rejected(client: TestClient, body: dict) -> None:  # AC-001.5
+    response = client.post("/tasks", json=body)
+    assert response.status_code == 422
+    assert "title" in _error_fields(response)
+    listing = client.get("/tasks")
+    assert listing.status_code == 200
+    assert listing.json() == []
+
+
+@pytest.mark.parametrize(
+    "due_date",
+    ["2026-02-30", "24.12.2026", "2026-12-24T10:00:00"],
+)
+def test_invalid_due_date_rejected(client: TestClient, due_date: str) -> None:  # AC-001.6
+    response = client.post("/tasks", json={"title": "Buy milk", "due_date": due_date})
+    assert response.status_code == 422
+    assert "due_date" in _error_fields(response)
+    listing = client.get("/tasks")
+    assert listing.status_code == 200
+    assert listing.json() == []
