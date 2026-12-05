@@ -21,7 +21,10 @@ LABEL org.opencontainers.image.source="https://github.com/ika100-demo/taskboard3
 
 # Debian security updates published after the base image was built (e.g. apt 2.6.1 → 2.6.2, CVE-2026-109518): the release
 # image scan blocks fixable HIGH/CRITICAL findings, and a rebuild of the same base tag would not pick them up.
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+# CI's build cache reuses this layer, so bump SECURITY_REFRESH to force a fresh upgrade (2026-12-05: libssl3t64
+# 3.5.9 → 3.5.10, CVE-2026-107494).
+ARG SECURITY_REFRESH=2026-12-05
+RUN echo "security refresh ${SECURITY_REFRESH}" && apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 
 # Fixed numeric IDs: Kubernetes cannot verify runAsNonRoot for a named user.
 RUN groupadd -r -g 10001 app && useradd -r -u 10001 -g app -d /app -s /usr/sbin/nologin app
