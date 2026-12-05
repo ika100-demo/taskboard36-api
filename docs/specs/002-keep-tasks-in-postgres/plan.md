@@ -17,6 +17,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Add the Database module (lazy pool, env config, timeouts, StorageUnavailable)
     files: [src/taskboard36_api/db.py]
