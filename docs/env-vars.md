@@ -9,6 +9,17 @@ Configuration is read exclusively from environment variables. Defaults below are
 | `PORT` | `8080` | HTTP port the service listens on. |
 | `LOG_LEVEL` | `INFO` | Logging level. One of `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 
+## Storage
+
+Tasks are kept in Postgres. Both variables below come from the system's `postgres` resource. The value is never logged.
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | _(unset)_ | libpq conninfo or URI; wins when set. |
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | _(unset)_ | Read by libpq when `DATABASE_URL` is unset. |
+
+Timeouts (fixed in code): connect 3 s, statement 2 s, `/ready` check 1 s. Task requests answer `503` within 5 s when the database is unreachable.
+
 ## Observability
 
 | Variable | Default | Description |

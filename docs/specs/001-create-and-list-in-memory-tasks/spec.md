@@ -23,10 +23,10 @@ As a taskboard user, I want to list all tasks I created, so that I can see what 
 - **AC-001.1** Given the service is running, when a client sends `POST /tasks` with the JSON body `{"title": "Buy milk", "due_date": "2026-12-24"}`, then the response is `201` with a JSON object holding `id` (a UUID string), `title` `"Buy milk"` and `due_date` `"2026-12-24"`. (smoke)
 - **AC-001.2** Given the service is running, when a client sends `POST /tasks` with the JSON body `{"title": "Call Anna"}`, then the response is `201` with a JSON object holding a UUID `id`, `title` `"Call Anna"` and `due_date` `null`.
 - **AC-001.3** Given task A and then task B were created, when a client sends `GET /tasks`, then the response is `200` with a JSON array that contains A before B, each element holding the same `id`, `title` and `due_date` the create response returned. (smoke)
-- **AC-001.4** Given no task was created since the service started, when a client sends `GET /tasks`, then the response is `200` with the empty JSON array `[]`.
+- ~~**AC-001.4**~~ superseded by AC-002.2 on 2026-12-05: Given no task was created since the service started, when a client sends `GET /tasks`, then the response is `200` with the empty JSON array `[]`.
 - **AC-001.5** Given the service is running, when a client sends `POST /tasks` with a `title` that is missing, not a string, empty, only whitespace, or longer than 200 characters, then the response is `422` with an error body naming the field `title`, and a following `GET /tasks` lists no new task.
 - **AC-001.6** Given the service is running, when a client sends `POST /tasks` with a `due_date` that is not a calendar date in the form `YYYY-MM-DD` (for example `"2026-02-30"`, `"24.12.2026"` or `"2026-12-24T10:00:00"`), then the response is `422` with an error body naming the field `due_date`, and a following `GET /tasks` lists no new task.
-- **AC-001.7** Given tasks were created, when the service restarts, then `GET /tasks` returns `200` with `[]`, because tasks are kept in memory only.
+- ~~**AC-001.7**~~ superseded by AC-002.1 on 2026-12-05: Given tasks were created, when the service restarts, then `GET /tasks` returns `200` with `[]`, because tasks are kept in memory only.
 
 ## Non-goals
 
@@ -62,3 +62,5 @@ As a taskboard user, I want to list all tasks I created, so that I can see what 
 - 2026-12-05 approved
 - 2026-12-05 building
 - 2026-12-05 done
+- 2026-12-05 AC-001.7 superseded by AC-002.1
+- 2026-12-05 AC-001.4 superseded by AC-002.2
