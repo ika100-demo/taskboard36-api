@@ -14,7 +14,7 @@ _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 class TaskCreate(BaseModel):
     """Body of POST /tasks."""
 
-    title: StrictStr = Field(max_length=200)
+    title: StrictStr = Field(min_length=1, max_length=200)
     due_date: date | None = None
 
     @field_validator("title")
