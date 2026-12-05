@@ -43,6 +43,17 @@ def _free_port() -> int:
 outage_proc = factories.postgresql_proc(executable=pg_ctl_path(), port=_free_port())
 
 
+def _wait_ready(client: TestClient) -> None:
+    deadline = time.monotonic() + 15
+    status = 0
+    while time.monotonic() < deadline:
+        status = client.get("/ready").status_code
+        if status == 200:
+            break
+        time.sleep(0.5)
+    assert status == 200
+
+
 def _unique(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4()}"
 
@@ -68,17 +79,17 @@ def test_missing_table_is_created(make_client: MakeClient, database_url: str) ->
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute("DROP TABLE IF EXISTS tasks")
 
-    client = make_client(database_url)
-    assert client.get("/ready").status_code == 200
+    with make_client(database_url) as client:  # runs the lifespan, if any
+        assert client.get("/ready").status_code == 200
 
-    with psycopg.connect(database_url) as conn:
-        row = conn.execute("SELECT to_regclass('tasks')").fetchone()
-    assert row is not None
-    assert row[0] is not None
+        with psycopg.connect(database_url) as conn:
+            row = conn.execute("SELECT to_regclass('tasks')").fetchone()
+        assert row is not None
+        assert row[0] is not None
 
-    response = client.get("/tasks")
-    assert response.status_code == 200
-    assert response.json() == []
+        response = client.get("/tasks")
+        assert response.status_code == 200
+        assert response.json() == []
 
 
 def test_missing_table_created_by_first_request(
@@ -112,25 +123,37 @@ def test_task_created_on_one_instance_listed_on_other(
 
 
 def test_unreachable_database_answers_503(  # AC-002.4
-    make_client: MakeClient, database_url: str
+    make_client: MakeClient, outage_proc: Any
 ) -> None:
+    client = make_client(conninfo_of(outage_proc))
+    a = client.post("/tasks", json={"title": _unique("a")}).json()
+
+    outage_proc.stop()
+    try:
+        started = time.monotonic()
+        listing = client.get("/tasks")
+        assert time.monotonic() - started < 5
+        assert listing.status_code == 503
+        assert listing.json() == UNAVAILABLE
+
+        started = time.monotonic()
+        created = client.post("/tasks", json={"title": _unique("t"), "due_date": "2026-12-24"})
+        assert time.monotonic() - started < 5
+        assert created.status_code == 503
+        assert created.json() == UNAVAILABLE
+    finally:
+        outage_proc.start()
+
+    _wait_ready(client)
+    # the failed POST created nothing in the database that was down
+    assert client.get("/tasks").json() == [a]
+
+
+def test_unreachable_url_answers_503(make_client: MakeClient) -> None:  # AC-002.4
     down = make_client(UNREACHABLE_URL)
-
-    started = time.monotonic()
-    listing = down.get("/tasks")
-    assert time.monotonic() - started < 5
-    assert listing.status_code == 503
-    assert listing.json() == UNAVAILABLE
-
-    started = time.monotonic()
-    created = down.post("/tasks", json={"title": _unique("t"), "due_date": "2026-12-24"})
-    assert time.monotonic() - started < 5
-    assert created.status_code == 503
-    assert created.json() == UNAVAILABLE
-
-    # nothing was created
-    reachable = make_client(database_url)
-    assert reachable.get("/tasks").json() == []
+    for response in (down.get("/tasks"), down.post("/tasks", json={"title": _unique("t")})):
+        assert response.status_code == 503
+        assert response.json() == UNAVAILABLE
 
 
 def test_ready_503_while_database_down_health_200(make_client: MakeClient) -> None:  # AC-002.5
@@ -161,18 +184,19 @@ def test_outage_and_recovery(make_client: MakeClient, outage_proc: Any) -> None:
         assert ready.status_code == 503
         assert time.monotonic() - started < 5
         assert client.get("/health").status_code == 200
-        assert client.get("/tasks").status_code == 503
+        for send in (
+            lambda: client.get("/tasks"),
+            lambda: client.post("/tasks", json={"title": _unique("lost")}),
+        ):
+            started = time.monotonic()
+            response = send()
+            assert time.monotonic() - started < 5
+            assert response.status_code == 503
+            assert response.json() == UNAVAILABLE
     finally:
         outage_proc.start()
 
-    deadline = time.monotonic() + 15
-    status = 0
-    while time.monotonic() < deadline:
-        status = client.get("/ready").status_code
-        if status == 200:
-            break
-        time.sleep(0.5)
-    assert status == 200
+    _wait_ready(client)
 
     listing = client.get("/tasks")
     assert listing.status_code == 200
